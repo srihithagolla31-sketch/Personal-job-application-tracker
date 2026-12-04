@@ -1,63 +1,124 @@
 <!doctype html>
+<!-- JobTrack: single-page application shell.
+    PAGE STRUCTURE (top to bottom):
+      1. <head>: metadata, fonts, Bootstrap 5 CSS, Bootstrap Icons, then our own css/style.css (loaded last so it can override Bootstrap).
+      2. <body> chrome: skip link, particle canvas background, sticky header with navbar, banner slot, <main> content slot, footer, floating action button.
+      3. Modals (add/edit application, confirm, schedule follow-up, level up, command palette, shortcuts): all static markup, hidden until JS opens them through Bootstrap.
+      4. Toast stack: container where js/app.js appends notifications.
+      5. Scripts: Bootstrap bundle, GSAP, then our modules in dependency order, finishing with js/app.js which boots the app.
+    There is only one HTML file. The views (dashboard, applications, follow-ups, contacts, trophies, settings) are rendered by JavaScript into #main using hash routes such as #/dashboard.
+    Data lives in the browser (localStorage); there is no server. -->
+<!-- Doctype above: <!doctype html> tells the browser to render in standards mode, not quirks mode. -->
+<!-- Root element. lang="en" lets screen readers pick the right pronunciation and lets browsers offer translation. data-bs-theme="dark" activates Bootstrap 5.3 dark color mode (its CSS variables switch to dark values). The attribute is fixed in the markup; this app ships a dark theme only. -->
 <html lang="en" data-bs-theme="dark">
+<!-- Head: metadata and stylesheets, nothing here is visible on the page. -->
 <head>
+  <!-- Declares UTF-8 encoding so characters such as the rupee sign and arrows display correctly. Must appear within the first 1024 bytes. -->
   <meta charset="utf-8">
+  <!-- Responsive viewport: width=device-width makes the layout match the phone screen width and initial-scale=1 stops the browser from zooming out to a desktop-sized canvas. Without it Bootstrap breakpoints would not work on mobile. -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Page title shown in the browser tab, in bookmarks and read first by screen readers. -->
   <title>JobTrack: Personal Job Application Tracker</title>
+  <!-- Short summary used by search engines and link previews. -->
   <meta name="description" content="Track job and internship applications, follow-ups and recruiter contacts in one place.">
+  <!-- Colors the mobile browser address bar / toolbar to match the near-black app background (#030409). -->
   <meta name="theme-color" content="#030409">
+  <!-- Favicon shown in the tab. SVG scales crisply at any size; type tells the browser the MIME type so it can skip unsupported formats. -->
   <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+  <!-- Performance hint: open the connection to the Google Fonts CSS host early, before the stylesheet is requested. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
+  <!-- Second preconnect for the host that actually serves the font files (fonts.gstatic.com). The crossorigin attribute is required because font files are fetched in CORS mode; without it the early connection would be wasted. -->
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Loads IBM Plex Mono (400, 500) and IBM Plex Sans (400, 500, 600) from Google Fonts. display=swap shows fallback text immediately and swaps in the web font when ready, avoiding invisible text. -->
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Bootstrap 5.3.3 CSS from the jsDelivr CDN: grid, navbar, modals, forms, buttons, utilities. Pinning the exact version keeps the layout reproducible. -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- Bootstrap Icons 1.11.3 icon font (the bi bi-* classes used throughout the markup, for example bi-plus-lg). -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <!-- Our own stylesheet. It is linked after Bootstrap on purpose: with equal specificity, the rule that comes later wins, so our theme overrides Bootstrap defaults. -->
   <link href="css/style.css" rel="stylesheet">
+<!-- End of head. -->
 </head>
+<!-- Body: everything visible. Order in the DOM matters for keyboard tab order, so the skip link comes first. -->
 <body>
+  <!-- Accessibility skip link: the first focusable element. Keyboard and screen-reader users press Tab once and jump past the navigation straight to #main. CSS (.skip-link) keeps it off-screen until focused. href="#main" targets the main element by id. -->
   <a class="skip-link" href="#main">Skip to main content</a>
 
+  <!-- Full-screen decorative canvas for the animated particle world, drawn by js/background.js (it looks it up by id world-bg). aria-hidden="true" removes it from the accessibility tree because it carries no information. -->
   <canvas id="world-bg" aria-hidden="true"></canvas>
+  <!-- Site header wrapper (class app-header styled in css/style.css: sticky, blurred glass look). The header element is a landmark for assistive technology. -->
   <header class="app-header">
+    <!-- Bootstrap navbar. navbar-expand-xl means the menu is expanded horizontally on screens 1200px and wider and collapses behind a hamburger button below that. aria-label gives this navigation landmark a unique name for screen readers. -->
     <nav class="navbar navbar-expand-xl" aria-label="Main navigation">
+      <!-- container-xl: centered, max-width responsive container that is fluid until the xl breakpoint; keeps header content aligned with the main content. -->
       <div class="container-xl">
+        <!-- Brand link to the dashboard route. navbar-brand is Bootstrap's brand styling; brand is our own class. The href uses a hash route handled by the router in js/app.js. -->
         <a class="navbar-brand brand" href="#/dashboard">
+          <!-- Inline SVG logo (inline so it needs no extra request and can be styled). viewBox defines a 40 by 40 coordinate system scaled to width/height 32. aria-hidden and focusable="false" hide it from assistive technology and stop old Internet Explorer from making it tab-focusable, because the visible wordmark already names the link. -->
           <svg class="logo-svg" viewBox="0 0 40 40" width="32" height="32" aria-hidden="true" focusable="false">
+            <!-- Rounded dark square (rx=11 rounds the corners) with a faint white outline: the logo tile. -->
             <rect x="1" y="1" width="38" height="38" rx="11" fill="#0b0d16" stroke="rgba(255,255,255,.28)"/>
+            <!-- Baseline under the chart: a thin horizontal line, 35 percent opaque, with round line caps. -->
             <path d="M7.5 32.5 H32.5" stroke="#fff" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round"/>
+            <!-- Upward trend polyline (the application progress arrow). fill="none" so only the stroke shows; round joins and caps give soft corners. -->
             <path d="M9 28 L16.5 20.5 L23 24 L29.5 14" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Three white dots marking the data points on the trend line. -->
             <circle cx="9" cy="28" r="2.7" fill="#fff"/><circle cx="16.5" cy="20.5" r="2.7" fill="#fff"/><circle cx="23" cy="24" r="2.7" fill="#fff"/>
+            <!-- Gold star at the end of the line (the achievement symbol): a group translated to the point (29.5, 12) so the star path is drawn around its own origin. -->
             <g transform="translate(29.5 12)"><path d="M0 -5.6 L1.44 -1.98 L5.33 -1.73 L2.33 0.76 L3.29 4.53 L0 2.45 L-3.29 4.53 L-2.33 0.76 L-5.33 -1.73 L-1.44 -1.98Z" fill="#f2b544" stroke="#1e40af" stroke-width=".6" stroke-linejoin="round"/></g>
           </svg>
+          <!-- Visible brand text. The b element inside is styled in CSS to give the word Track a different color or weight than Job. -->
           <span class="wordmark">Job<b>Track</b></span>
         </a>
 
+        <!-- Right-hand toolbar. Flexbox utilities: d-flex lays children in a row, align-items-center centers them vertically, gap-2 adds spacing, ms-auto pushes the group to the right edge, and order-xl-3 moves it after the menu on xl screens so the collapsible menu (order-xl-2) sits in the middle. -->
         <div class="d-flex align-items-center gap-2 order-xl-3 ms-auto">
+          <!-- XP / level chip. Empty here: js/app.js fills it with V.hud(player) (see updateNav / render code) and also uses it as the target of pulse animations. It links to the Trophies route. Hidden on extra-small screens (d-none) and shown from sm up (d-sm-inline-flex). -->
           <a class="hud-chip d-none d-sm-inline-flex" id="hud" href="#/trophies"></a>
+          <!-- Command palette button. data-action="open-palette" is read by the global click handler in js/app.js (event delegation on [data-action]). aria-label supplies an accessible name since the button contains only an icon; title shows a tooltip with the shortcut. Hidden below the md breakpoint. -->
           <button class="btn btn-icon d-none d-md-inline-flex" data-action="open-palette" aria-label="Open command palette" title="Command palette (Ctrl+K)"><i class="bi bi-search"></i></button>
+          <!-- Primary button that opens the add application modal (data-action="add-app"). The icon is decorative so it carries aria-hidden. On phones the floating action button further below replaces this button. -->
           <button class="btn btn-primary d-none d-md-inline-flex" data-action="add-app"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add application</button>
+          <!-- Bootstrap dropdown wrapper: positions the menu relative to the toggle button. -->
           <div class="dropdown">
+            <!-- Account menu toggle. data-bs-toggle="dropdown" lets Bootstrap's JS open the menu; aria-expanded reflects open or closed state (Bootstrap updates it); aria-label names the icon-style button. js/app.js fills it with the user's initials and updates the aria-label to include their name. -->
             <button class="user-btn dropdown-toggle" id="user-menu-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu"></button>
+            <!-- The menu itself. dropdown-menu-end aligns it to the right edge so it does not overflow the viewport. aria-labelledby points to the toggle button's id so assistive technology announces the menu name. -->
             <div class="dropdown-menu dropdown-menu-end" aria-labelledby="user-menu-btn">
+              <!-- Header of the menu showing the signed-in user's name and email. Filled by js/app.js (the element id user-menu-head). -->
               <div class="user-menu-head" id="user-menu-head"></div>
+              <!-- Plain link to the Settings route. -->
               <a class="dropdown-item" href="#/settings"><i class="bi bi-gear" aria-hidden="true"></i> Settings</a>
+              <!-- Opens the keyboard shortcuts modal (data-action="show-shortcuts"). type="button" prevents any accidental form submission. -->
               <button class="dropdown-item" type="button" data-action="show-shortcuts"><i class="bi bi-keyboard" aria-hidden="true"></i> Keyboard shortcuts</button>
+              <!-- Visual separator between menu items. -->
               <hr class="dropdown-divider">
+              <!-- Sign out action (data-action="sign-out") handled in js/app.js, which clears the session and shows the login screen. -->
               <button class="dropdown-item" type="button" data-action="sign-out"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</button>
             </div>
           </div>
+          <!-- Hamburger button, visible only below xl. data-bs-toggle="collapse" with data-bs-target="#mainNav" makes Bootstrap show or hide the menu below. aria-controls names the controlled element, aria-expanded tracks state, aria-label describes the icon-only button. -->
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
             <i class="bi bi-list"></i>
           </button>
         </div>
 
+        <!-- Collapsible container for the main menu. It is always expanded on xl and above; order-xl-2 places it between brand and toolbar. The id is the target of the hamburger button and is also read by js/app.js to close the menu after navigation. -->
         <div class="collapse navbar-collapse order-xl-2" id="mainNav">
+          <!-- Bootstrap navbar list of route links. -->
           <ul class="navbar-nav">
+            <!-- Each nav link's data-route value is matched by updateNav() in js/app.js (document.querySelectorAll('[data-route]')) to mark the current page as active. The href is the hash route the router listens to. -->
+            <!-- Dashboard route link. -->
             <li class="nav-item"><a class="nav-link" href="#/dashboard" data-route="dashboard">Dashboard</a></li>
+            <!-- Applications list route link. -->
             <li class="nav-item"><a class="nav-link" href="#/applications" data-route="applications">Applications</a></li>
+            <!-- Follow-ups route link. The nested nav-badge span (id nav-overdue) shows the count of overdue follow-ups; js/app.js toggles the hidden attribute and sets its text. -->
             <li class="nav-item"><a class="nav-link" href="#/followups" data-route="followups">Follow-ups <span class="nav-badge" id="nav-overdue" hidden></span></a></li>
+            <!-- Contacts route link (recruiters collected from applications). -->
             <li class="nav-item"><a class="nav-link" href="#/contacts" data-route="contacts">Contacts</a></li>
+            <!-- Trophies route link (gamification: achievements and level). -->
             <li class="nav-item"><a class="nav-link" href="#/trophies" data-route="trophies">Trophies</a></li>
+            <!-- Settings route link (profile, data import/export, theme). -->
             <li class="nav-item"><a class="nav-link" href="#/settings" data-route="settings">Settings</a></li>
           </ul>
         </div>
@@ -65,94 +126,143 @@
     </nav>
   </header>
 
+  <!-- Empty slot just under the header for page-wide notices (for example sample data or storage warnings); js/app.js writes into it via #banner. -->
   <div id="banner" class="container-xl"></div>
 
+  <!-- Main landmark and the router outlet: js/app.js renders each view here. tabindex="-1" makes it programmatically focusable (not in the tab order) so the app can move focus to it after a route change and the skip link works. py-4 adds vertical padding. -->
   <main id="main" class="container-xl py-4" tabindex="-1"></main>
 
+  <!-- Footer landmark with a privacy note. -->
   <footer class="app-footer container-xl">
+    <!-- Tells the user that data never leaves the browser (localStorage). -->
     <span>JobTrack. Your application data is stored in this browser.</span>
+    <!-- Another trigger for the shortcuts modal (data-action="show-shortcuts"). btn-link p-0 makes it look like inline text; kbd marks the key semantically. -->
     <button class="btn btn-link btn-sm p-0" data-action="show-shortcuts"><kbd>?</kbd> shortcuts</button>
   </footer>
 
+  <!-- Floating action button for phones (class fab is positioned fixed in CSS). d-md-none hides it from md up where the header button exists. Same data-action as the header button; aria-label is required because only an icon is shown. -->
   <button class="fab d-md-none" data-action="add-app" aria-label="Add application"><i class="bi bi-plus-lg"></i></button>
 
   <!-- Add / edit application -->
+  <!-- Bootstrap modal. fade adds the transition, tabindex="-1" lets the dialog take focus, aria-labelledby names the dialog via its heading, aria-hidden="true" is the closed state that Bootstrap flips when shown. Opened by openAppModal() in js/app.js. -->
   <div class="modal fade" id="appModal" tabindex="-1" aria-labelledby="appModalTitle" aria-hidden="true">
+    <!-- Dialog sizing: modal-lg is wider, modal-dialog-scrollable scrolls only the body so header and footer stay visible, modal-fullscreen-sm-down makes it full screen on phones. -->
     <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+      <!-- The form is the modal content so that the footer submit button works. novalidate disables the browser's default validation bubbles because js/form-validation.js and js/app.js show custom inline errors. data-form="application" is read by the delegated submit handler in js/app.js to know which form was submitted. id app-form is used to read values via FormData. -->
       <form class="modal-content" id="app-form" novalidate data-form="application">
+        <!-- Modal header: titles on the left, close button on the right. -->
         <div class="modal-header">
           <div>
+            <!-- Small uppercase label above the title. js/app.js sets it to the company name when editing, or New application when adding. -->
             <p class="eyebrow mb-0" id="appModalEyebrow">New application</p>
+            <!-- Dialog title. modal-title h5 uses Bootstrap's title styling with h5 sizing while keeping a semantic h2. Referenced by aria-labelledby on the dialog. -->
             <h2 class="modal-title h5" id="appModalTitle">Add application</h2>
           </div>
+          <!-- Close button. data-bs-dismiss="modal" lets Bootstrap close the dialog; aria-label names the icon-only button. -->
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
+        <!-- Scrollable modal body. -->
         <div class="modal-body">
+          <!-- Error summary shown above the form after a failed submit. role="alert" makes screen readers announce it immediately when it is filled. It starts hidden via d-none; js/app.js shows it and writes into it. -->
           <div class="alert alert-danger form-summary d-none" role="alert" id="form-summary"></div>
+          <!-- Helper text. text-muted gives a softer color; small reduces size. The req span is styled (red asterisk) in CSS to mark required fields. -->
           <p class="small text-muted mb-3">Fields marked <span class="req">*</span> are required. You can fill in the rest later.</p>
 
+          <!-- Fieldset groups related controls and the legend gives that group an accessible name. This section: Job details. -->
           <fieldset class="form-section">
+            <!-- Group title with a decorative icon (aria-hidden). -->
             <legend><i class="bi bi-briefcase" aria-hidden="true"></i> Job</legend>
+            <!-- Bootstrap grid row; g-3 sets a gutter (gap) of 1rem between columns. -->
             <div class="row g-3">
+              <!-- Column: full width on small screens, half width from md up (12-column grid). -->
               <div class="col-md-6">
+                <!-- Label linked to the input by for/id so clicking the label focuses the input and screen readers read it. Required marker is visual; the input also has the required attribute. -->
                 <label for="f-company" class="form-label">Company name <span class="req">*</span></label>
+                <!-- Company input. name matches the key read via FormData; list="company-list" attaches autocomplete suggestions; maxlength limits input; autocomplete="off" disables the browser's own history dropdown which would clash with the datalist; required marks it mandatory; aria-describedby links it to the error text below so errors are announced with the field. -->
                 <input id="f-company" name="company" class="form-control" list="company-list" maxlength="120" autocomplete="off" required aria-describedby="err-company">
+                <!-- Suggestion list of companies already entered. js/app.js fills it with option elements (id company-list). -->
                 <datalist id="company-list"></datalist>
+                <!-- Inline error container. Bootstrap shows invalid-feedback only when a sibling input has is-invalid; js/app.js writes the message and the id matches aria-describedby. -->
                 <div class="invalid-feedback" id="err-company"></div>
               </div>
+              <!-- Column for Job title. -->
               <div class="col-md-6">
+                <!-- Label for job title. -->
                 <label for="f-jobTitle" class="form-label">Job title <span class="req">*</span></label>
+                <!-- Job title input, required, with the same error wiring as above. -->
                 <input id="f-jobTitle" name="jobTitle" class="form-control" maxlength="120" autocomplete="off" required aria-describedby="err-jobTitle">
+                <!-- Error message slot for job title. -->
                 <div class="invalid-feedback" id="err-jobTitle"></div>
               </div>
+              <!-- Column that is half width on phones (col-6) and one third from md up (col-md-4) to keep three controls in a row. -->
               <div class="col-6 col-md-4">
                 <label for="f-jobType" class="form-label">Job type</label>
+                <!-- Native select styled by Bootstrap form-select. -->
                 <select id="f-jobType" name="jobType" class="form-select">
+                  <!-- Allowed job types. Without a value attribute, the option text is submitted as the value. -->
                   <option>Internship</option><option>Full-time</option><option>Part-time</option><option>Other</option>
                 </select>
               </div>
+              <!-- Location column. -->
               <div class="col-6 col-md-4">
                 <label for="f-location" class="form-label">Location</label>
+                <!-- Location input; placeholder hints at the expected format and is not a replacement for the label. -->
                 <input id="f-location" name="location" class="form-control" maxlength="120" placeholder="City or Remote">
               </div>
+              <!-- Priority column. -->
               <div class="col-md-4">
+                <!-- A span rather than a label because this heading names a group of radios, not one input. d-block makes it break onto its own line. aria-labelledby below references its id. -->
                 <span class="form-label d-block" id="prio-label">Priority</span>
+                <!-- Segmented control built from radio buttons. role="radiogroup" with aria-labelledby tells assistive technology these radios form one labelled group. The class seg is our own styling. -->
                 <div class="seg" role="radiogroup" aria-labelledby="prio-label">
+                  <!-- Radio for High priority. Bootstrap's btn-check hides the native radio visually but keeps it functional and focusable; the neighbouring label (for=p-high) is styled as the visible button (seg-btn, prio-high colors). Selecting the label checks the radio. The Medium and Low radios that follow use the same pattern. -->
                   <input type="radio" class="btn-check" name="priority" id="p-high" value="High"><label class="seg-btn prio-high" for="p-high"><i class="bi bi-chevron-double-up" aria-hidden="true"></i> High</label>
                   <input type="radio" class="btn-check" name="priority" id="p-med" value="Medium"><label class="seg-btn prio-medium" for="p-med"><i class="bi bi-chevron-up" aria-hidden="true"></i> Med</label>
                   <input type="radio" class="btn-check" name="priority" id="p-low" value="Low"><label class="seg-btn prio-low" for="p-low"><i class="bi bi-chevron-down" aria-hidden="true"></i> Low</label>
                 </div>
               </div>
+              <!-- Job posting URL column. -->
               <div class="col-md-8">
                 <label for="f-jobUrl" class="form-label">Job posting URL</label>
+                <!-- type="url" gives mobile keyboards a URL layout and enables basic URL validation; maxlength 2048 matches the common URL limit; aria-describedby points to the error slot. -->
                 <input id="f-jobUrl" name="jobUrl" type="url" class="form-control" maxlength="2048" placeholder="https://" aria-describedby="err-jobUrl">
                 <div class="invalid-feedback" id="err-jobUrl"></div>
               </div>
+              <!-- Salary column. -->
               <div class="col-md-4">
                 <label for="f-salary" class="form-label">Salary / stipend</label>
+                <!-- Free text so users can write any currency and period; placeholder shows an example. -->
                 <input id="f-salary" name="salary" class="form-control" maxlength="120" placeholder="e.g. ₹30k / month">
               </div>
             </div>
           </fieldset>
 
+          <!-- Second group: Progress (status and dates). -->
           <fieldset class="form-section">
             <legend><i class="bi bi-signpost-split" aria-hidden="true"></i> Progress</legend>
             <div class="row g-3">
               <div class="col-12">
+                <!-- Group heading for the status picker (a span because it labels a radiogroup). -->
                 <span class="form-label d-block" id="status-label">Application status <span class="req">*</span></span>
+                <!-- Container filled by js/app.js (id status-picker) with one radio per status from JT.STATUSES. Labelled by the heading above and described by the error element; role="radiogroup" announces it as a group. -->
                 <div class="status-picker" role="radiogroup" aria-labelledby="status-label" aria-describedby="err-status" id="status-picker"></div>
+                <!-- Error for status. d-block overrides Bootstrap's default behaviour of hiding invalid-feedback unless an input sibling is invalid, because the picker is not an input. -->
                 <div class="invalid-feedback d-block" id="err-status"></div>
               </div>
+              <!-- Application date column. type="date" shows the native date picker and submits ISO yyyy-mm-dd, which the app stores. -->
               <div class="col-md-4">
                 <label for="f-applicationDate" class="form-label">Application date <span class="req">*</span></label>
+                <!-- Required date input of when the application was sent. -->
                 <input id="f-applicationDate" name="applicationDate" type="date" class="form-control" required aria-describedby="err-applicationDate">
                 <div class="invalid-feedback" id="err-applicationDate"></div>
               </div>
+              <!-- Deadline column (optional). -->
               <div class="col-6 col-md-4">
                 <label for="f-deadline" class="form-label">Application deadline</label>
                 <input id="f-deadline" name="deadline" type="date" class="form-control" aria-describedby="err-deadline">
                 <div class="invalid-feedback" id="err-deadline"></div>
               </div>
+              <!-- Interview date column (optional). -->
               <div class="col-6 col-md-4">
                 <label for="f-interviewDate" class="form-label">Interview date</label>
                 <input id="f-interviewDate" name="interviewDate" type="date" class="form-control" aria-describedby="err-interviewDate">
@@ -161,98 +271,136 @@
             </div>
           </fieldset>
 
+          <!-- Third group: recruiter contact details (optional). -->
           <fieldset class="form-section">
+            <!-- Legend with a lighter, normal-weight hint that these fields are optional. -->
             <legend><i class="bi bi-person-badge" aria-hidden="true"></i> Recruiter contact <span class="small text-muted fw-normal">(optional)</span></legend>
             <div class="row g-3">
               <div class="col-md-4">
+                <!-- Recruiter name label and input follow. -->
                 <label for="f-recruiterName" class="form-label">Recruiter name</label>
                 <input id="f-recruiterName" name="recruiterName" class="form-control" maxlength="120" autocomplete="off">
               </div>
               <div class="col-md-4">
                 <label for="f-recruiterEmail" class="form-label">Recruiter email</label>
+                <!-- type="email" provides email keyboards and validation hints; custom validation lives in js/form-validation.js. -->
                 <input id="f-recruiterEmail" name="recruiterEmail" type="email" class="form-control" maxlength="160" autocomplete="off" aria-describedby="err-recruiterEmail">
                 <div class="invalid-feedback" id="err-recruiterEmail"></div>
               </div>
               <div class="col-md-4">
+                <!-- Phone column. -->
                 <label for="f-recruiterPhone" class="form-label">Recruiter phone</label>
+                <!-- type="tel" opens the numeric keypad on phones; no format is enforced by the browser, so the app validates it itself. -->
                 <input id="f-recruiterPhone" name="recruiterPhone" type="tel" class="form-control" maxlength="30" autocomplete="off" aria-describedby="err-recruiterPhone">
                 <div class="invalid-feedback" id="err-recruiterPhone"></div>
               </div>
             </div>
           </fieldset>
 
+          <!-- Fourth group: follow-up reminder and personal notes. -->
           <fieldset class="form-section">
             <legend><i class="bi bi-bell" aria-hidden="true"></i> Follow-up &amp; notes</legend>
             <div class="row g-3">
+              <!-- Follow-up date column. -->
               <div class="col-md-4">
                 <label for="f-followUpDate" class="form-label">Follow-up date</label>
                 <input id="f-followUpDate" name="followUpDate" type="date" class="form-control" aria-describedby="err-followUpDate">
                 <div class="invalid-feedback" id="err-followUpDate"></div>
+                <!-- Quick date chips. aria-label names the group for assistive technology; mt-1 adds a small top margin. -->
                 <div class="quick-dates mt-1" aria-label="Quick follow-up dates">
+                  <!-- data-quick-date holds the number of days to add to today. The delegated click handler in js/app.js reads it via dataset.quickDate and fills the follow-up date. type="button" prevents form submission. chip xs are our styling classes. -->
                   <button type="button" class="chip xs" data-quick-date="3">+3d</button>
                   <button type="button" class="chip xs" data-quick-date="7">+1w</button>
                   <button type="button" class="chip xs" data-quick-date="14">+2w</button>
                 </div>
               </div>
+              <!-- Follow-up note column (wider). -->
               <div class="col-md-8">
                 <label for="f-followUpNote" class="form-label">Follow-up note</label>
                 <input id="f-followUpNote" name="followUpNote" class="form-control" maxlength="1000" placeholder="What should you ask or check?">
               </div>
+              <!-- Full-width notes column. -->
               <div class="col-12">
                 <label for="f-notes" class="form-label">Personal notes</label>
+                <!-- Multi-line notes box. rows sets visible height; maxlength caps notes at 4000 characters. Content is user data, so JS must escape it when rendering elsewhere. -->
                 <textarea id="f-notes" name="notes" class="form-control" rows="3" maxlength="4000" placeholder="Where you applied, referral, prep ideas…"></textarea>
               </div>
             </div>
           </fieldset>
         </div>
+        <!-- Modal footer with the action buttons. -->
         <div class="modal-footer">
+          <!-- Keyboard hint, pushed left with me-auto and hidden on extra-small screens. js/app.js listens for Ctrl or Cmd plus Enter on this form and calls requestSubmit(). -->
           <span class="me-auto small text-muted d-none d-sm-inline"><kbd>Ctrl</kbd> <kbd>Enter</kbd> to save</span>
+          <!-- Cancel closes the modal through Bootstrap (data-bs-dismiss) without saving. -->
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <!-- type="submit" triggers the form's submit event handled in js/app.js. The id app-save lets JS disable it while saving. -->
           <button type="submit" class="btn btn-primary" id="app-save">Save application</button>
         </div>
       </form>
     </div>
   </div>
 
+  <!-- Reusable confirmation dialog (for example delete). The text is filled in by the confirm helper in js/app.js, which returns a promise resolved by the OK or Cancel buttons. -->
   <!-- Confirm dialog -->
+  <!-- Modal with aria-labelledby (title) and aria-describedby (message) so screen readers read both when it opens. -->
   <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-describedby="confirmMsg" aria-hidden="true">
+    <!-- Centered vertically; max-width is set inline because this dialog is smaller than Bootstrap's default and needs only this one-off width. -->
     <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
       <div class="modal-content">
         <div class="modal-body p-4">
+          <!-- Icon circle; js/app.js changes its tone class and inner icon depending on the action (danger, warning). -->
           <div class="confirm-icon" id="confirmIcon"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></div>
+          <!-- Default title text; replaced by JS. -->
           <h2 class="h5 mt-3" id="confirmTitle">Are you sure?</h2>
+          <!-- Message paragraph filled by JS (id confirmMsg referenced by aria-describedby). -->
           <p class="text-muted mb-0" id="confirmMsg"></p>
         </div>
         <div class="modal-footer">
+          <!-- Cancel button. The id lets JS attach handlers that resolve the promise as false. -->
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="confirmCancel">Cancel</button>
+          <!-- Confirm button; JS sets its label and style. Default is red btn-danger with the text Delete. -->
           <button type="button" class="btn btn-danger" id="confirmOk">Delete</button>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- Modal for scheduling a follow-up on a specific application. -->
   <!-- Schedule follow-up -->
+  <!-- Dialog labelled by its title heading. -->
   <div class="modal fade" id="followModal" tabindex="-1" aria-labelledby="followTitle" aria-hidden="true">
+    <!-- Narrow centered dialog (inline max-width). -->
     <div class="modal-dialog modal-dialog-centered" style="max-width:460px">
+      <!-- The modal content is a form. data-form="followup" routes its submit event in js/app.js; novalidate because validation is custom. -->
       <form class="modal-content" data-form="followup" novalidate>
         <div class="modal-header">
+          <!-- Header with an eyebrow line (JS writes company and job title into it) and the title. -->
           <div><p class="eyebrow mb-0" id="followEyebrow">Company</p><h2 class="modal-title h5" id="followTitle">Schedule follow-up</h2></div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
+          <!-- Hidden field holding the application id that js/app.js sets before opening the modal. -->
           <input type="hidden" name="id" id="follow-id">
+          <!-- Label for the follow-up date. -->
           <label for="follow-date" class="form-label">Follow-up date</label>
+          <!-- Required date; aria-describedby links to its error message. -->
           <input type="date" class="form-control" id="follow-date" name="date" required aria-describedby="err-follow-date">
+          <!-- Error slot (shown when JS adds is-invalid to the input). -->
           <div class="invalid-feedback" id="err-follow-date"></div>
+          <!-- Quick date chip group. -->
           <div class="quick-dates mt-2">
+            <!-- data-follow-quick holds days from today, read by the click handler in js/app.js; Tomorrow equals 1 day. -->
             <button type="button" class="chip xs" data-follow-quick="1">Tomorrow</button>
             <button type="button" class="chip xs" data-follow-quick="3">+3 days</button>
             <button type="button" class="chip xs" data-follow-quick="7">+1 week</button>
             <button type="button" class="chip xs" data-follow-quick="14">+2 weeks</button>
           </div>
+          <!-- Optional note label (mt-3 margin) and input. -->
           <label for="follow-note" class="form-label mt-3">Note (optional)</label>
           <input class="form-control" id="follow-note" name="note" maxlength="1000" placeholder="e.g. Ask about interview feedback">
         </div>
+        <!-- Footer with Cancel and Schedule buttons. -->
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" class="btn btn-primary">Schedule follow-up</button>
@@ -261,14 +409,21 @@
     </div>
   </div>
 
+  <!-- Level up celebration modal, opened by js/app.js when XP crosses a level threshold. -->
   <!-- Level up -->
+  <!-- Labelled by its title heading. -->
   <div class="modal fade" id="levelModal" tabindex="-1" aria-labelledby="levelTitle" aria-hidden="true">
+    <!-- Small centered dialog. -->
     <div class="modal-dialog modal-dialog-centered" style="max-width:400px">
+      <!-- text-center centers all contents. -->
       <div class="modal-content text-center">
         <div class="modal-body p-4">
           <p class="eyebrow mb-1">New level</p>
+          <!-- Big number badge. level-burst is styled with a glow in CSS; mono switches to the monospace font; the number is written by JS via the id levelNum. -->
           <div class="level-burst"><span class="mono" id="levelNum">2</span></div>
+          <!-- Congratulation text updated by JS (id levelTitle, referenced by aria-labelledby). -->
           <h2 class="h4 mt-3" id="levelTitle">You reached level 2</h2>
+          <!-- Rank name line, replaced by JS. -->
           <p class="text-muted mb-3" id="levelRank">New rank reached.</p>
           <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Continue</button>
         </div>
@@ -276,54 +431,87 @@
     </div>
   </div>
 
+  <!-- Command palette (like a quick launcher). It reuses a Bootstrap modal for focus trapping and Escape handling. aria-label names it because it has no visible heading. -->
   <!-- Command palette -->
   <div class="modal fade" id="paletteModal" tabindex="-1" aria-label="Command palette" aria-hidden="true">
+    <!-- palette-dialog is our class that positions it near the top. -->
     <div class="modal-dialog palette-dialog">
       <div class="modal-content palette">
+        <!-- Search row with icon, input and Esc hint. -->
         <div class="palette-search">
           <i class="bi bi-search" aria-hidden="true"></i>
+          <!-- Text input implementing the ARIA combobox pattern: role="combobox", aria-controls points at the listbox, aria-expanded states that the list is visible, aria-label names it. JS keeps the active option in sync using the Arrow keys. -->
           <input id="palette-input" class="form-control" placeholder="Type a command or search applications…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-label="Command">
           <kbd>Esc</kbd>
         </div>
+        <!-- Results list filled by js/app.js (id palette-list); role="listbox" pairs with the combobox input above. -->
         <ul class="palette-list" id="palette-list" role="listbox"></ul>
+        <!-- Footer hint listing the keys; kbd marks keyboard keys. -->
         <div class="palette-foot small"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>Enter</kbd> run</span></div>
       </div>
     </div>
   </div>
 
   <!-- Shortcuts -->
+  <!-- Keyboard shortcut reference modal. -->
   <div class="modal fade" id="shortcutsModal" tabindex="-1" aria-labelledby="shortcutsTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width:440px">
       <div class="modal-content">
+        <!-- Header with title and close button. -->
         <div class="modal-header"><h2 class="modal-title h5" id="shortcutsTitle">Keyboard shortcuts</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <!-- Body filled by JS (V.shortcutsTable() in js/views.js). -->
         <div class="modal-body" id="shortcuts-body"></div>
       </div>
     </div>
   </div>
 
+  <!-- Toast container. aria-live="polite" makes screen readers announce new toasts without interrupting; aria-atomic="false" announces only the added toast, not the whole stack. js/app.js appends toasts here. -->
   <div class="toast-stack" id="toasts" aria-live="polite" aria-atomic="false"></div>
+  <!-- Bootstrap JS bundle (includes Popper) from the CDN. It powers dropdowns, collapse and modals. It must be loaded before our scripts because they call new bootstrap.Modal(...); it is placed at the end of body so HTML parsing is not blocked. -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <!-- GSAP core: drives the particle scene's morphs and bursts only -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+  <!-- Our modules, loaded as classic scripts in dependency order. They share a single global namespace (JT), so a file can only use what earlier files have already defined. Order: utils first (helpers), then data and logic modules, then UI. -->
+  <!-- utils.js: shared helpers (dates, escaping, DOM lookups); everything else depends on it. -->
   <script src="js/utils.js"></script>
+  <!-- applications.js: application data model, status lists and pure CRUD functions. -->
   <script src="js/applications.js"></script>
+  <!-- form-validation.js: validation rules for the forms. -->
   <script src="js/form-validation.js"></script>
+  <!-- follow-ups.js: follow-up date logic (overdue, today, upcoming). -->
   <script src="js/follow-ups.js"></script>
+  <!-- filters.js: search, filter and sort logic for the list. -->
   <script src="js/filters.js"></script>
+  <!-- analytics.js: dashboard statistics. -->
   <script src="js/analytics.js"></script>
+  <!-- game.js: XP, level, streak and achievements, derived from the application records. -->
   <script src="js/game.js"></script>
+  <!-- storage.js: localStorage persistence. -->
   <script src="js/storage.js"></script>
+  <!-- io.js: CSV and JSON import and export. -->
   <script src="js/io.js"></script>
+  <!-- fx.js: optional sound cues and feedback helpers (also exposes the reduced-motion check). -->
   <script src="js/fx.js"></script>
+  <!-- motion.js: small Web Animations API transitions; skipped when the user prefers reduced motion. -->
   <script src="js/motion.js"></script>
+  <!-- background.js: particle canvas drawn into #world-bg (uses GSAP loaded above). -->
   <script src="js/background.js"></script>
+  <!-- Authentication modules, in order: validation rules first, then the service that uses them. -->
   <script src="js/auth/auth-validation.js"></script>
+  <!-- auth-service.js: sign-in, sign-up and session logic. -->
   <script src="js/auth/auth-service.js"></script>
+  <!-- preview-adapter.js: a local stand-in auth backend for the demo (no real server). -->
   <script src="js/auth/preview-adapter.js"></script>
+  <!-- auth-config.js: plugs the chosen adapter into the auth service (JT.auth.use). -->
   <script src="js/auth/auth-config.js"></script>
+  <!-- auth-ui.js: login and register screens. -->
   <script src="js/auth/auth-ui.js"></script>
+  <!-- views.js: HTML template functions for every page; needs all logic modules above. -->
   <script src="js/views.js"></script>
+  <!-- app.js: boots the app, registers routes and event handlers; it must be last because it uses every module above. -->
   <script src="js/app.js"></script>
+<!-- End of body. -->
 </body>
+<!-- End of the document. -->
 </html>
